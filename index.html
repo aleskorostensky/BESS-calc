@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BESS & ESS Intelligence – finanční kalkulátor 1.1</title>
+<style>
+:root{font-family:Inter,system-ui,Arial,sans-serif;color:#172033;background:#f3f6fa}*{box-sizing:border-box}
+body{margin:0;padding:24px}.wrap{max-width:1100px;margin:auto}.hero{background:#10243a;color:white;padding:28px;border-radius:18px;margin-bottom:18px}
+h1{margin:0 0 8px;font-size:clamp(24px,4vw,36px)}.sub{color:#c6d5e5}.panel{background:white;border:1px solid #dce4ed;border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 4px 18px #18334d0b}
+h2{font-size:18px;margin:0 0 16px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:13px}
+label{display:block;font-size:13px;font-weight:650;color:#42516a;margin-bottom:5px}input,select{width:100%;padding:11px;border:1px solid #cbd5e1;border-radius:9px;font:inherit;background:white}
+small,.hint{color:#64748b;font-size:12px}.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button,button{border:0;border-radius:9px;padding:11px 15px;background:#e6edf5;color:#1b3550;font-weight:700;cursor:pointer}
+.tabs button.active,.primary{background:#1769aa;color:white}.hidden{display:none}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+.metric{background:#f1f6fb;padding:16px;border-radius:12px}.metric span{display:block;color:#607086;font-size:12px}.metric strong{font-size:24px;display:block;margin-top:6px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;margin-top:10px}td,th{text-align:left;padding:9px;border-bottom:1px solid #e5eaf0;font-size:14px}td:last-child,th:last-child{text-align:right}
+.notice{padding:12px;border-radius:10px;background:#fff7e6;color:#80520a;font-size:13px}.error{color:#b42318;font-weight:650}.footer{font-size:12px;color:#64748b;line-height:1.6;margin:20px 2px}
+@media print{body{background:white;padding:0}.hero{background:#10243a!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}.panel{box-shadow:none;break-inside:avoid}.tabs button{display:none}button{display:none}}
+</style>
+</head>
+<body><main class="wrap">
+<header class="hero"><h1>BESS & ESS Intelligence</h1><div style="font-size:19px">Finanční kalkulátor bateriových úložišť · verze 1.1</div><p class="sub">Interaktivní školní demonstrační model pro samostatný spekulativní obchod a revenue stacking.</p></header>
+<section class="panel"><h2>1. Režim projektu</h2><div class="tabs"><button id="arbTab" class="active" onclick="setMode('arb')">Samostatný spekulativní obchod</button><button id="stackTab" onclick="setMode('stack')">Revenue stacking</button></div></section>
+<section class="panel"><h2>2. Technické parametry BESS</h2><div class="grid">
+<div><label>Výkon (MW)</label><input id="mw" type="number" min=".01" step=".1" value="2"></div>
+<div><label>Kapacita (MWh)</label><input id="mwh" type="number" min=".01" step=".1" value="4"></div>
+<div><label>Hloubka vybití DoD (%)</label><input id="dod" type="number" min="1" max="100" value="90"></div>
+<div><label>Účinnost cyklu RTE (%)</label><input id="rte" type="number" min="1" max="100" value="90"></div>
+<div><label>Cyklů za rok</label><input id="cycles" type="number" min="0" value="250"></div>
+<div><label>Degradace (%/rok)</label><input id="deg" type="number" min="0" max="99.9" step=".1" value="2"></div></div><p class="hint">Doba vybíjení při jmenovitém výkonu: <b id="duration">2,00 h</b>.</p></section>
+<section class="panel"><h2>3. Výnosy ze spekulativního obchodu</h2><div class="grid">
+<div><label>Vstupní model marže</label><select id="marginType"><option value="net">Čistá marže po ztrátách (Kč/MWh dodané)</option><option value="gross">Hrubá nákupní a prodejní cena (Kč/MWh)</option></select></div>
+<div id="netBox"><label>Čistá marže (Kč/MWh dodané)</label><input id="netMargin" type="number" value="1500"></div>
+<div id="buyBox" class="hidden"><label>Nákupní cena (Kč/MWh)</label><input id="buyPrice" type="number" value="2500"></div>
+<div id="sellBox" class="hidden"><label>Prodejní cena (Kč/MWh)</label><input id="sellPrice" type="number" value="4500"></div>
+</div><p class="hint" id="rteHint">Při čisté marži jsou účinnostní ztráty již zahrnuté; RTE se znovu neuplatňuje.</p></section>
+<section class="panel hidden" id="stackPanel"><h2>4. Revenue stacking – alokace výkonu</h2><p class="hint">Každá služba má vlastní část výkonu. Součet alokací nesmí překročit 100 %.</p><div class="grid">
+<div><label>Spekulativní obchod – výkon (%)</label><input id="arbShare" type="number" value="40" min="0"></div>
+<div><label>FCR – výkon (%)</label><input id="fcrShare" type="number" value="20" min="0"></div>
+<div><label>aFRR – výkon (%)</label><input id="afrrShare" type="number" value="20" min="0"></div>
+<div><label>mFRR – výkon (%)</label><input id="mfrrShare" type="number" value="10" min="0"></div>
+<div><label>Peak shaving – výkon (%)</label><input id="peakShare" type="number" value="10" min="0"></div>
+<div class="metric"><span>Celkem alokováno</span><strong id="allocation">100 %</strong></div>
+</div><h2 style="margin-top:20px">Roční čistý výnos na rezervovaný MW</h2><div class="grid">
+<div><label>FCR (Kč/MW/rok)</label><input id="fcrRate" type="number" value="900000"></div>
+<div><label>aFRR (Kč/MW/rok)</label><input id="afrrRate" type="number" value="1100000"></div>
+<div><label>mFRR (Kč/MW/rok)</label><input id="mfrrRate" type="number" value="700000"></div>
+<div><label>Peak shaving (Kč/MW/rok)</label><input id="peakRate" type="number" value="400000"></div>
+</div><p class="hint">Jde o ručně zadané modelové výnosy, nikoli aktuální tržní nabídky nebo garantované příjmy.</p></section>
+<section class="panel"><h2 id="investTitle">4. Investiční parametry</h2><div class="grid">
+<div><label>CAPEX (Kč)</label><input id="capex" type="number" value="32000000"></div>
+<div><label>Fixní OPEX (Kč/rok)</label><input id="opex" type="number" value="640000"></div>
+<div><label>Degradační rezerva (Kč/MWh)</label><input id="reserve" type="number" value="200"></div>
+<div><label>Životnost (roky)</label><input id="life" type="number" value="15" min="1"></div>
+<div><label>Diskontní sazba (%)</label><input id="discount" type="number" value="8" step=".1"></div>
+</div></section>
+<section class="panel"><h2>5. Výsledky finančního modelu</h2><div id="errors" class="error"></div><div class="metrics">
+<div class="metric"><span>Čistá současná hodnota (NPV)</span><strong id="npv">—</strong></div>
+<div class="metric"><span>Vnitřní výnosové procento (IRR)</span><strong id="irr">—</strong></div>
+<div class="metric"><span>Jednoduchá návratnost</span><strong id="payback">—</strong></div>
+<div class="metric"><span>Roční cash flow – rok 1</span><strong id="cashflow">—</strong></div></div>
+<table><tbody id="details"></tbody></table><p class="hint">NPV zahrnuje CAPEX v roce 0 a roční cash flow po dobu životnosti. Proměnné výnosy a degradační rezerva klesají podle degradace; fixní OPEX zůstává konstantní.</p>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px"><button class="primary" onclick="window.print()">Vytisknout / uložit jako PDF</button><button onclick="resetDefaults()">Obnovit modelové hodnoty</button></div></section>
+<div class="notice"><b>Upozornění pro prezentaci:</b> Výchozí hodnoty jsou ilustrativní. Nejde o investiční doporučení ani o ověřenou prognózu výnosů. Model nezahrnuje daně, financování, výměnu/augmentaci baterie, zůstatkovou hodnotu, hodinovou optimalizaci SOC, dostupnost ani souběžnou aktivaci služeb.</div>
+<p class="footer">BESS & ESS Intelligence · školní demonstrační kalkulátor 1.1<br>Výpočty probíhají lokálně v prohlížeči. Zadané hodnoty se nikam neodesílají. U revenue stackingu je alokace výkonu zjednodušená a nenahrazuje časovou optimalizaci.</p>
+</main>
+<script>
+let mode='arb';const $=id=>document.getElementById(id),v=id=>Number($(id).value)||0,fmt=(n,d=0)=>Number.isFinite(n)?n.toLocaleString('cs-CZ',{maximumFractionDigits:d,minimumFractionDigits:d}):'—',money=n=>fmt(n)+' Kč';
+function setMode(m){mode=m;$('arbTab').classList.toggle('active',m==='arb');$('stackTab').classList.toggle('active',m==='stack');$('stackPanel').classList.toggle('hidden',m!=='stack');$('investTitle').textContent=m==='stack'?'5. Investiční parametry':'4. Investiční parametry';calculate()}
+function irr(cfs){let f=r=>cfs.reduce((s,c,i)=>s+c/Math.pow(1+r,i),0),lastR=-.999,last=f(lastR),br=null;for(let i=1;i<=3000;i++){let r=-.999+5.999*i/3000,y=f(r);if(last*y<0){br=[lastR,r];break}lastR=r;last=y}if(!br)return null;let [a,b]=br,fa=f(a);for(let i=0;i<120;i++){let m=(a+b)/2,fm=f(m);if(fa*fm<=0)b=m;else{a=m;fa=fm}}return(a+b)/2}
+function calculate(){
+$('netBox').classList.toggle('hidden',$('marginType').value!=='net');$('buyBox').classList.toggle('hidden',$('marginType').value!=='gross');$('sellBox').classList.toggle('hidden',$('marginType').value!=='gross');
+$('rteHint').textContent=$('marginType').value==='net'?'Při čisté marži jsou účinnostní ztráty již zahrnuté; RTE se znovu neuplatňuje.':'Zjednodušená marže = prodejní cena − nákupní cena / RTE; další poplatky nejsou zahrnuty.';
+let mw=v('mw'),mwh=v('mwh'),dod=v('dod')/100,rte=v('rte')/100,cycles=v('cycles'),deg=v('deg')/100,capex=v('capex'),opex=v('opex'),reserve=v('reserve'),life=Math.floor(v('life')),discount=v('discount')/100;
+let shares=['arbShare','fcrShare','afrrShare','mfrrShare','peakShare'].map(v),sum=shares.reduce((a,b)=>a+b,0);$('allocation').textContent=fmt(sum,1)+' %';
+let errors=[];if(mw<=0||mwh<=0)errors.push('Výkon a kapacita musí být větší než nula.');if(dod<=0||dod>1||rte<=0||rte>1)errors.push('DoD a RTE musí být v rozsahu 0–100 %.');if(deg<0||deg>=1||cycles<0)errors.push('Zkontrolujte degradaci a počet cyklů.');if(capex<0||opex<0||reserve<0||life<1||discount<=-1)errors.push('Zkontrolujte investiční parametry.');if(mode==='stack'&&(sum>100||shares.some(x=>x<0)))errors.push('Alokace výkonu musí být nezáporná a celkem nejvýše 100 %.');
+$('duration').textContent=fmt(mw>0?mwh/mw:0,2)+' h';$('errors').textContent=errors.join(' ');
+if(errors.length){['npv','irr','payback','cashflow'].forEach(x=>$(x).textContent='—');$('details').innerHTML='';return}
+let arbPct=mode==='stack'?shares[0]/100:1,energy=mwh*dod*cycles*arbPct,margin=$('marginType').value==='net'?v('netMargin'):v('sellPrice')-v('buyPrice')/rte,arbRev=energy*margin;
+let service=mode==='stack'?mw*(shares[1]*v('fcrRate')+shares[2]*v('afrrRate')+shares[3]*v('mfrrRate')+shares[4]*v('peakRate'))/100:0;
+let variable=arbRev+service,degrCost=energy*reserve,first=variable-degrCost-opex,cfs=[-capex];for(let y=1;y<=life;y++)cfs.push((variable-degrCost)*Math.pow(1-deg,y-1)-opex);
+let npv=cfs.reduce((s,c,i)=>s+c/Math.pow(1+discount,i),0),rate=irr(cfs),pb=first>0?capex/first:null;
+$('npv').textContent=fmt(npv/1e6,2)+' mil. Kč';$('irr').textContent=rate===null?'N/A':fmt(rate*100,2)+' %';$('payback').textContent=pb===null?'N/A':fmt(pb,1)+' let';$('cashflow').textContent=fmt(first/1e6,2)+' mil. Kč';
+let rows=[['Energie dodaná pro spekulativní obchod',fmt(energy)+' MWh'],['Marže spekulativního obchodu',money(margin)+'/MWh'],['Výnos ze spekulativního obchodu',money(arbRev)],['Výnos z dalších služeb',money(service)],['Celkové proměnné výnosy',money(variable)],['Degradační rezerva',money(degrCost)],['Fixní OPEX',money(opex)],['Doba vybíjení',fmt(mwh/mw,2)+' h']];$('details').innerHTML=rows.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td></tr>').join('');
+}
+function resetDefaults(){location.reload()}
+document.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',calculate));calculate();
+</script></body></html>
